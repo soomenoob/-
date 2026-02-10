@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>仓位风险提醒</title>
+
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#111827"/>
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto;
+      margin: 0;
+      padding: 16px;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+    h1 { font-size: 20px; }
+    .card {
+      background: #020617;
+      padding: 16px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      margin-top: 16px;
+    }
+    .log {
+      font-size: 13px;
+      opacity: 0.8;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>📊 仓位风险提醒（PWA）</h1>
+
+  <div class="card">
+    <label>风险等级</label>
+    <select id="risk">
+      <option value="low">低风险</option>
+      <option value="medium">中风险</option>
+      <option value="high">⚠️ 高风险（满仓）</option>
+    </select>
+
+    <label>提醒日期</label>
+    <input type="date" id="date"/>
+
+    <label>提醒时间</label>
+    <input type="time" id="time"/>
+
+    <button onclick="scheduleReminder()">设置提醒</button>
+
+    <div class="log" id="log"></div>
+  </div>
+
+<script>
+  // 注册 Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js');
+  }
+
+  async function scheduleReminder() {
+    const risk = document.getElementById('risk').value;
+    const date = document.getElementById('date').value;
+    const time = document.getElementById('time').value;
+
+    if (!date || !time) {
+      alert('请选择日期和时间');
+      return;
+    }
+
+    const targetTime = new Date(`${date}T${time}:00`).getTime();
+    const now = Date.now();
+    const delay = targetTime - now;
+
+    if (delay <= 0) {
+      alert('时间必须在未来');
+      return;
+    }
+
+    // 请求通知权限
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      alert('需要通知权限');
+      return;
+    }
+
+    setTimeout(() => {
+      navigator.serviceWorker.ready.then(reg => {
+        reg.showNotification('仓位风险提醒', {
+          body: risk === 'high'
+            ? '⚠️ 当前为高风险满仓状态，请谨慎！'
+            : `当前风险等级：${risk}`,
+          icon: 'icon-192.png'
+        });
+      });
+    }, delay);
+
+    document.getElementById('log').innerText =
+      `已设置：${date} ${time}（${risk}）`;
+  }
+</script>
+</body>
+</html>
